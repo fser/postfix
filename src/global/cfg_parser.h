@@ -31,6 +31,7 @@ typedef struct CFG_PARSER {
 extern CFG_PARSER *cfg_parser_alloc(const char *);
 extern char *cfg_get_str(const CFG_PARSER *, const char *, const char *,
 			         int, int);
+extern char *cfg_get_str_optional(const CFG_PARSER *, const char *);
 extern int cfg_get_int(const CFG_PARSER *, const char *, int, int, int);
 extern int cfg_get_bool(const CFG_PARSER *, const char *, int);
 extern CFG_PARSER *cfg_parser_free(CFG_PARSER *);

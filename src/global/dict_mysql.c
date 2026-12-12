@@ -707,7 +707,6 @@ static void mysql_parse_config(DICT_MYSQL *dict_mysql, const char *mysqlcf)
     char   *hosts;
 
     dict_mysql->username = cfg_get_str(p, "user", "", 0, 0);
-    dict_mysql->password = cfg_get_str(p, "password", "", 0, 0);
     dict_mysql->dbname = cfg_get_str(p, "dbname", "", 1, 0);
     dict_mysql->charset = cfg_get_str(p, "charset", "utf8mb4", 1, 0);
     dict_mysql->retry_interval = cfg_get_int(p, "retry_interval",
@@ -716,6 +715,11 @@ static void mysql_parse_config(DICT_MYSQL *dict_mysql, const char *mysqlcf)
 					    DEF_IDLE_INTV, 1, 0);
     dict_mysql->result_format = cfg_get_str(p, "result_format", "%s", 1, 0);
     dict_mysql->option_file = cfg_get_str(p, "option_file", NULL, 0, 0);
+    /* The client uses the option file password only for a NULL argument. */
+    if (dict_mysql->option_file)
+	dict_mysql->password = cfg_get_str_optional(p, "password");
+    else
+	dict_mysql->password = cfg_get_str(p, "password", "", 0, 0);
     dict_mysql->option_group = cfg_get_str(p, "option_group", "client", 0, 0);
     dict_mysql->tls_key_file = cfg_get_str(p, "tls_key_file", NULL, 0, 0);
     dict_mysql->tls_cert_file = cfg_get_str(p, "tls_cert_file", NULL, 0, 0);
@@ -891,7 +895,8 @@ static void dict_mysql_close(DICT *dict)
     plmysql_dealloc(dict_mysql->pldb);
     cfg_parser_free(dict_mysql->parser);
     myfree(dict_mysql->username);
-    myfree(dict_mysql->password);
+    if (dict_mysql->password)
+	myfree(dict_mysql->password);
     myfree(dict_mysql->dbname);
     myfree(dict_mysql->charset);
     myfree(dict_mysql->query);
@@ -935,6 +940,75 @@ static void plmysql_dealloc(PLMYSQL *PLDB)
     }
     myfree((void *) PLDB->db_hosts);
     myfree((void *) (PLDB));
+}
+
+#ifdef TEST_DICT_MYSQL
+
+#include <fcntl.h>
+#include <unistd.h>
+
+int     main(void)
+{
+    static const struct {
+	const char *name;
+	const char *settings;
+	const char *password;
+    } cases[] = {
+	{"option file with omitted password", "option_file = unused.cnf\n", 0},
+	{"explicit empty password", "option_file = unused.cnf\npassword =\n", ""},
+	{"explicit password", "option_file = unused.cnf\npassword = test\n", "test"},
+	{"no option file or password", "", ""},
+    };
+    unsigned i;
+    int     result = 0;
+
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+	char    path[] = "./dict_mysql_test.XXXXXX";
+	int     fd;
+	FILE   *fp;
+	DICT   *dict;
+	const char *actual;
+	const char *expected = cases[i].password;
+
+	if ((fd = mkstemp(path)) < 0)
+	    msg_fatal("mkstemp %s: %m", path);
+	if ((fp = fdopen(fd, "w")) == 0)
+	    msg_fatal("fdopen %s: %m", path);
+	if (fprintf(fp, "dbname = test\nquery = SELECT '%%s'\n%s",
+		    cases[i].settings) < 0)
+	    msg_fatal("write %s: %m", path);
+	if (fclose(fp) != 0)
+	    msg_fatal("close %s: %m", path);
+
+	/* Opening a map parses the configuration without connecting. */
+	dict = dict_mysql_open(path, O_RDONLY, 0);
+	if (unlink(path) < 0)
+	    msg_fatal("unlink %s: %m", path);
+	if (dict->close != dict_mysql_close)
+	    msg_fatal("cannot open MySQL test map %s", path);
+	actual = ((DICT_MYSQL *) dict)->password;
+	if (expected ? (actual == 0 || strcmp(actual, expected) != 0)
+	    : actual != 0) {
+	    fprintf(stderr, "FAIL: %s\n", cases[i].name);
+	    result = 1;
+	} else {
+	    printf("PASS: %s\n", cases[i].name);
+	}
+	dict->close(dict);
+    }
+    return (result);
+}
+
+#endif
+
+#elif defined(TEST_DICT_MYSQL)
+
+#include <stdio.h>
+
+int     main(void)
+{
+    puts("SKIP: MySQL support is disabled");
+    return (0);
 }
 
 #endif

@@ -19,6 +19,10 @@
 /*	int min;
 /*	int max;
 /*
+/*	char *cfg_get_str_optional(parser, name)
+/*	const CFG_PARSER *parser;
+/*	const char *name;
+/*
 /*	int cfg_get_int(parser, name, defval, min, max)
 /*	const CFG_PARSER *parser;
 /*	const char *name;
@@ -123,6 +127,8 @@ static char *get_dict_str(const struct CFG_PARSER *parser,
     if ((strval = dict_lookup(parser->name, name)) == 0)
 	strval = defval;
 
+    if (strval == 0)
+	return (0);
     len = strlen(strval);
     if (min && len < min)
 	msg_fatal("%s: bad string length %d < %d: %s = %s",
@@ -144,6 +150,8 @@ static char *get_main_str(const struct CFG_PARSER *parser,
     if (buf == 0)
 	buf = vstring_alloc(15);
     vstring_sprintf(buf, "%s_%s", parser->name, name);
+    if (defval == 0 && mail_conf_lookup(vstring_str(buf)) == 0)
+	return (0);
     return (get_mail_conf_str(vstring_str(buf), defval, min, max));
 }
 
@@ -274,6 +282,13 @@ char   *cfg_get_str(const CFG_PARSER *parser, const char *name,
 	msg_info("%s: %s: %s = %s", myname, parser->name, name,
 		 (strval ? strval : "<NULL>"));
     return (strval);
+}
+
+/* cfg_get_str_optional - distinguish missing from explicitly empty */
+
+char   *cfg_get_str_optional(const CFG_PARSER *parser, const char *name)
+{
+    return (parser->get_str(parser, name, 0, 0, 0));
 }
 
 /* get integer */

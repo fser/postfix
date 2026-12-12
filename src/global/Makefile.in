@@ -140,7 +140,8 @@ TESTPROG= domain_list dot_lockfile mail_addr_crunch mail_addr_find \
 	fold_addr smtp_reply_footer mail_addr_map normalize_mailhost_addr \
 	haproxy_srvr_test map_search delivered_hdr login_sender_match_test \
 	compat_level config_known_tcp_ports hfrom_format rfc2047_code \
-	ascii_header_text sendopts_test dict_sqlite_test pol_stats_test \
+	ascii_header_text sendopts_test dict_sqlite_test dict_mysql_test \
+	pol_stats_test \
 	allowed_prefix_test nbdb_util_test nbdb_redirect_test \
 	nbdb_surrogate_test
 TESTLIB	= $(LIB_DIR)/libtesting.a
@@ -424,6 +425,10 @@ dict_sqlite_test: dict_sqlite_test.c dict_sqlite.o $(LIB) $(LIBS)
 	$(CC) $(CFLAGS) -DTEST -o $@ $@.c dict_sqlite.o $(LIB) $(LIBS) \
 	    $(SYSLIBS) $(AUXLIBS_SQLITE)
 
+dict_mysql_test: dict_mysql.c dict_mysql.o $(LIB) $(LIBS)
+	$(CC) $(CFLAGS) -DTEST_DICT_MYSQL -o $@ $< $(LIB) $(LIBS) \
+	    $(SYSLIBS) $(AUXLIBS_MYSQL)
+
 pol_stats_test: pol_stats_test.c pol_stats.o $(LIB) $(LIBS)
 	$(CC) $(CFLAGS) -DTEST -o $@ $@.c pol_stats.o $(LIB) $(LIBS) \
 	    $(SYSLIBS)
@@ -454,7 +459,7 @@ tests: tok822_test mime_tests strip_addr_test tok822_limit_test \
 	delivered_hdr_test test_login_sender_match compat_level_test \
 	config_known_tcp_ports_test hfrom_format_test rfc2047_code_test \
 	ascii_header_text_test test_sendopts test_dict_sqlite test_pol_stats \
-	test_allowed_prefix nbdb_tests
+	test_dict_mysql test_allowed_prefix nbdb_tests
 
 nbdb_tests: test_nbdb_util test_nbdb_redirect test_nbdb_surrogate
 
@@ -827,6 +832,9 @@ test_sendopts: update sendopts_test
 
 test_dict_sqlite: update dict_sqlite_test
 	$(SHLIB_ENV) $(VALGRIND) ./dict_sqlite_test
+
+test_dict_mysql: update dict_mysql_test
+	$(SHLIB_ENV) $(VALGRIND) ./dict_mysql_test
 
 test_pol_stats: update pol_stats_test
 	$(SHLIB_ENV) $(VALGRIND) ./pol_stats_test

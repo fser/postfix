@@ -257,6 +257,8 @@
 #	location. This reads options from the \fB[client]\fR option
 #	group, optionally followed by options from the group given
 #	with \fBoption_group\fR.
+#	Omit \fBpassword\fR from the map configuration to use the password
+#	from the option file. An explicit empty password overrides that default.
 # .sp
 #	This parameter is available with Postfix 2.11 and later.
 # .IP "\fBoption_group (default: Postfix >=3.2: client, <= 3.1: empty)\fR"
